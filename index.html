@@ -169,113 +169,141 @@
 
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <script>
-    const SUPABASE_URL =
-      "https://glpgjjxbdpkpqdpsmzha.supabase.co";
+<script>
+const SUPABASE_URL = "https://glpgjjxbdpkpqdpsmzha.supabase.co";
+const SUPABASE_KEY = "sb_publishable_-0zMrrVGHHh1CHjxPUoTAg_4yQTpVJD";
 
-    const SUPABASE_KEY =
-      "sb_publishable_-0zMrrVGHHh1CHjxPUoTAg_4yQTpVJD";
+const supabase = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 
-    const supabase = window.supabase.createClient(
-    alert("JAVASCRIPT FUNCIONANDO");
-      SUPABASE_URL,
-      SUPABASE_KEY
-    
+const loginForm = document.getElementById("loginForm");
+const loginPanel = document.getElementById("loginPanel");
+const dashboard = document.getElementById("dashboard");
+const loginButton = document.getElementById("loginButton");
+const loginMessage = document.getElementById("loginMessage");
 
-    const loginForm = document.getElementById("loginForm");
-    const loginPanel = document.getElementById("loginPanel");
-    const dashboard = document.getElementById("dashboard");
-    const loginButton = document.getElementById("loginButton");
-    const loginMessage = document.getElementById("loginMessage");
+function showLogin(message = "") {
+  loginPanel.classList.remove("hidden");
+  dashboard.classList.add("hidden");
+  loginMessage.textContent = message;
+}
 
-    function showLogin(message = "") {
-      loginPanel.classList.remove("hidden");
-      dashboard.classList.add("hidden");
-      loginMessage.textContent = message;
-    }
+function showDashboard(profile) {
+  loginPanel.classList.add("hidden");
+  dashboard.classList.remove("hidden");
 
-    function showDashboard(profile) {
-      loginPanel.classList.add("hidden");
-      dashboard.classList.remove("hidden");
+  document.getElementById("welcome").textContent =
+    "Olá, " + (profile.full_name || "assinante") + "!";
 
-      document.getElementById("welcome").textContent =
-        "Olá, " + (profile.full_name || "assinante") + "!";
+  document.getElementById("accountType").textContent =
+    profile.role === "admin"
+      ? "Administrador do Portal"
+      : "Área do Assinante";
 
-      document.getElementById("accountType").textContent =
-        profile.role === "admin"
-          ? "Administrador do Portal"
-          : "Área do Assinante";
+  document.getElementById("memberCode").textContent =
+    "Código: " + (profile.member_code || "Não informado");
 
-      document.getElementById("memberCode").textContent =
-        "Código: " + (profile.member_code || "Não informado");
+  document.getElementById("dashboardContent").textContent =
+    profile.role === "admin"
+      ? "Painel administrativo identificado."
+      : "Sua área de assinante foi identificada.";
+}
 
-      document.getElementById("dashboardContent").textContent =
-        profile.role === "admin"
-          ? "Painel administrativo identificado. Próxima etapa: construir as ferramentas de gestão."
-          : "Sua área de assinante foi identificada. Em breve você poderá consultar seu plano e histórico.";
-
-    }
-
-    
 async function checkAccount() {
-  const message = document.getElementById("loginMessage");
+  loginMessage.textContent = "Verificando acesso...";
 
   try {
-    message.textContent = "Verificando sessão...";
-
     const { data: sessionData, error: sessionError } =
       await supabase.auth.getSession();
 
-    if (sessionError) {
-      message.textContent = "ERRO DE SESSÃO: " + sessionError.message;
-      return;
-    }
+    if (sessionError) throw sessionError;
 
     if (!sessionData.session) {
-      message.textContent = "Nenhuma sessão autenticada encontrada.";
-      showLogin(message.textContent);
+      showLogin("Informe seu e-mail e sua senha para entrar.");
       return;
     }
 
     const user = sessionData.session.user;
 
-    message.textContent = "Autenticado: " + user.email +
-      ". ID: " + user.id + ". Consultando perfil...";
-
     const { data: profile, error } = await supabase
       .from("profiles")
-      .select("id, full_name, email, role, active, member_code")
+      .select("id, full_name, role, active, member_code")
       .eq("id", user.id)
       .single();
 
-    if (error) {
-      message.textContent =
-        "ERRO AO CONSULTAR PERFIL: " +
-        error.code + " - " + error.message;
-      return;
-    }
+    if (error) throw error;
 
     if (!profile) {
-      message.textContent = "Perfil não encontrado.";
-      return;
+      throw new Error("Perfil não encontrado.");
     }
 
     if (!profile.active) {
-      message.textContent = "Sua conta está inativa.";
+      await supabase.auth.signOut();
+      showLogin("Sua conta está inativa.");
       return;
     }
 
     if (!["admin", "member"].includes(profile.role)) {
-      message.textContent = "Função sem permissão: " + profile.role;
+      await supabase.auth.signOut();
+      showLogin("Perfil sem permissão de acesso.");
       return;
     }
 
     showDashboard(profile);
 
   } catch (error) {
-    message.textContent = "ERRO INESPERADO: " + error.message;
+    showLogin("Erro: " + error.message);
   }
 }
 
+loginForm.addEventListener("submit", async function(event) {
+  event.preventDefault();
+
+  loginButton.disabled = true;
+  loginButton.textContent = "Verificando...";
+  loginMessage.textContent = "";
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  try {
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    await checkAccount();
+
+  } catch (error) {
+    showLogin("Não foi possível entrar: " + error.message);
+
+  } finally {
+    loginButton.disabled = false;
+    loginButton.textContent = "Entrar no portal";
+  }
+});
+
+document.getElementById("logoutButton").addEventListener("click", async function() {
+  const { error } = await supabase.auth.signOut();
+
+  if (error) {
+    document.getElementById("dashboardMessage").textContent =
+      "Erro ao sair: " + error.message;
+    return;
+  }
+
+  showLogin("Você saiu da sua conta.");
+});
+
+checkAccount();
+</script>
+
+</body>
+</html>
