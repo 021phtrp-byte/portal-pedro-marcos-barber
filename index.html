@@ -6,28 +6,32 @@ index.html
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101010">
-  <title>Pedro Marcos Barber | Área do Assinante</title>
+  <title>Pedro Marcos Barber | Portal</title>
+
   <style>
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       min-height: 100vh;
-      background: #101010;
-      color: #fff;
-      font-family: Arial, sans-serif;
+      padding: 24px;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      background: #101010;
+      color: white;
+      font-family: Arial, sans-serif;
     }
+
     .container {
       width: 100%;
       max-width: 420px;
       text-align: center;
     }
+
     .logo {
-      width: 76px;
-      height: 76px;
+      width: 78px;
+      height: 78px;
       margin: 0 auto 20px;
       border: 2px solid #c9a45c;
       border-radius: 50%;
@@ -37,58 +41,266 @@ index.html
       font-size: 25px;
       font-weight: bold;
     }
+
     h1 {
-      font-size: 25px;
+      font-size: 23px;
       letter-spacing: 2px;
-      margin-bottom: 8px;
     }
+
     .gold { color: #c9a45c; }
-    p { color: #aaa; line-height: 1.6; }
+
+    p { color: #aaa; line-height: 1.5; }
+
     .panel {
-      margin-top: 30px;
+      margin-top: 28px;
       padding: 25px;
       background: #1b1b1b;
       border: 1px solid #333;
       border-radius: 14px;
     }
+
     input {
       width: 100%;
       padding: 15px;
-      margin: 8px 0;
+      margin: 9px 0;
       border: 1px solid #444;
       border-radius: 8px;
       background: #101010;
       color: white;
       font-size: 15px;
     }
+
     button {
       width: 100%;
       padding: 15px;
-      margin-top: 15px;
-      border: 0;
+      margin-top: 14px;
+      border: none;
       border-radius: 8px;
       background: #c9a45c;
       color: #111;
       font-weight: bold;
       font-size: 15px;
+      cursor: pointer;
     }
-    .notice { font-size: 12px; margin-top: 20px; }
+
+    button:disabled {
+      opacity: .6;
+      cursor: wait;
+    }
+
+    .message {
+      font-size: 13px;
+      margin-top: 16px;
+      overflow-wrap: anywhere;
+    }
+
+    .hidden { display: none; }
+
+    .notice {
+      font-size: 12px;
+      margin-top: 20px;
+    }
   </style>
 </head>
+
 <body>
   <main class="container">
-    <div class="logo">PMB</div>
-    <h1>PEDRO MARCOS <span class="gold">BARBER</span></h1>
-    <p>Bem-vindo à sua área exclusiva de assinante.</p>
 
-    <section class="panel">
+    <div class="logo">PMB</div>
+
+    <h1>PEDRO MARCOS <span class="gold">BARBER</span></h1>
+
+    <p>Bem-vindo à sua área exclusiva.</p>
+
+    <section class="panel" id="loginPanel">
+
       <h2>Área do Assinante</h2>
-      <p>Acesse seus planos, benefícios e histórico.</p>
-      <input type="email" placeholder="Seu e-mail">
-      <input type="password" placeholder="Sua senha">
-      <button type="button">Entrar no portal</button>
-      <p class="notice">Acesso exclusivo para clientes assinantes.</p>
+
+      <p>Acesse sua conta.</p>
+
+      <form id="loginForm">
+
+        <input
+          type="email"
+          id="email"
+          placeholder="Seu e-mail"
+          autocomplete="username"
+          required
+        >
+
+        <input
+          type="password"
+          id="password"
+          placeholder="Sua senha"
+          autocomplete="current-password"
+          required
+        >
+
+        <button type="submit" id="loginButton">
+          Entrar no portal
+        </button>
+
+      </form>
+
+      <p class="notice">
+        Acesso exclusivo para clientes cadastrados.
+      </p>
+
+      <p id="loginMessage" class="message"></p>
+
     </section>
+
+    <section class="panel hidden" id="dashboard">
+
+      <h2 id="welcome">Bem-vindo!</h2>
+
+      <p id="accountType"></p>
+
+      <p id="memberCode"></p>
+
+      <div id="dashboardContent"></div>
+
+      <button type="button" id="logoutButton">
+        Sair da conta
+      </button>
+
+      <p id="dashboardMessage" class="message"></p>
+
+    </section>
+
   </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    const SUPABASE_URL =
+      "https://glpgjjxbdpkpqdpsmzha.supabase.co";
+
+    const SUPABASE_KEY =
+      "sb_publishable_-0zMrrVGHHh1CHjxPUoTAg_4yQTpVJD";
+
+    const supabase = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+
+    const loginForm = document.getElementById("loginForm");
+    const loginPanel = document.getElementById("loginPanel");
+    const dashboard = document.getElementById("dashboard");
+    const loginButton = document.getElementById("loginButton");
+    const loginMessage = document.getElementById("loginMessage");
+
+    function showLogin(message = "") {
+      loginPanel.classList.remove("hidden");
+      dashboard.classList.add("hidden");
+      loginMessage.textContent = message;
+    }
+
+    function showDashboard(profile) {
+      loginPanel.classList.add("hidden");
+      dashboard.classList.remove("hidden");
+
+      document.getElementById("welcome").textContent =
+        "Olá, " + (profile.full_name || "assinante") + "!";
+
+      document.getElementById("accountType").textContent =
+        profile.role === "admin"
+          ? "Administrador do Portal"
+          : "Área do Assinante";
+
+      document.getElementById("memberCode").textContent =
+        "Código: " + (profile.member_code || "Não informado");
+
+      document.getElementById("dashboardContent").textContent =
+        profile.role === "admin"
+          ? "Painel administrativo identificado. Próxima etapa: construir as ferramentas de gestão."
+          : "Sua área de assinante foi identificada. Em breve você poderá consultar seu plano e histórico.";
+
+    }
+
+    async function checkAccount() {
+      const { data: sessionData, error: sessionError } =
+        await supabase.auth.getSession();
+
+      if (sessionError || !sessionData.session) {
+        showLogin();
+        return;
+      }
+
+      const user = sessionData.session.user;
+
+      const { data: profile, error } = await supabase
+        .from("profiles")
+        .select("full_name, role, active, member_code")
+        .eq("id", user.id)
+        .single();
+
+      if (error || !profile) {
+        await supabase.auth.signOut();
+        showLogin("Não foi possível localizar seu perfil. Procure o administrador.");
+        return;
+      }
+
+      if (!profile.active) {
+        await supabase.auth.signOut();
+        showLogin("Sua conta está inativa. Procure o administrador.");
+        return;
+      }
+
+      if (!["admin", "member"].includes(profile.role)) {
+        await supabase.auth.signOut();
+        showLogin("Perfil sem permissão de acesso.");
+        return;
+      }
+
+      showDashboard(profile);
+    }
+
+    loginForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      loginButton.disabled = true;
+      loginButton.textContent = "Verificando...";
+      loginMessage.textContent = "";
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: password
+      });
+
+      if (error) {
+        loginMessage.textContent =
+          "Não foi possível entrar. Confira seu e-mail e senha.";
+        loginButton.disabled = false;
+        loginButton.textContent = "Entrar no portal";
+        return;
+      }
+
+      await checkAccount();
+
+      loginButton.disabled = false;
+      loginButton.textContent = "Entrar no portal";
+    });
+
+    document.getElementById("logoutButton")
+      .addEventListener("click", async function() {
+
+        const { error } = await supabase.auth.signOut();
+
+        if (error) {
+          document.getElementById("dashboardMessage").textContent =
+            "Não foi possível encerrar a sessão. Tente novamente.";
+          return;
+        }
+
+        showLogin("Você saiu da sua conta.");
+      });
+
+    checkAccount();
+  </script>
+
 </body>
 </html>
